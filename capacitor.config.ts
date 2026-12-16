@@ -14,6 +14,19 @@ const config: CapacitorConfig = {
 
   android: {
     allowMixedContent: false
+  },
+
+  plugins: {
+    SplashScreen: {
+      launchShowDuration: 2500,
+      launchAutoHide: true,
+      launchFadeOutDuration: 300,
+      backgroundColor: '#FFFFFF',
+      androidScaleType: 'CENTER_INSIDE',
+      showSpinner: false,
+      splashFullScreen: true,
+      splashImmersive: false
+    }
   }
 };
 
