@@ -5,6 +5,13 @@ const config: CapacitorConfig = {
   appId: 'com.cafid.clubhousemanager',
   appName: 'CAFID Clubhouse Manager',
   webDir: 'www',
+
+  server: {
+    url: 'https://cafid-clubhouse-manager.lovable.app',
+    cleartext: false,
+    androidScheme: 'https'
+  },
+
   android: {
     allowMixedContent: false
   }
