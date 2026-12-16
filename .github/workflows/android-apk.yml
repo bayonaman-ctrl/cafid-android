@@ -34,20 +34,25 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Generate Android icons
+      - name: Create Android platform
+        run: npx cap add android
+
+      - name: Generate CAFID icons
         run: |
           npm install --no-save sharp
-          node -e "
+
+          node <<'NODE'
           const sharp = require('sharp');
           const fs = require('fs');
           const path = require('path');
+
           const source = 'icon.png';
+          const base = 'android/app/src/main/res';
 
           if (!fs.existsSync(source)) {
-            throw new Error('icon.png introuvable a la racine du projet');
+            throw new Error('icon.png introuvable');
           }
 
-          const base = 'android/app/src/main/res';
           const sizes = {
             'mipmap-mdpi': 48,
             'mipmap-hdpi': 72,
@@ -56,7 +61,15 @@ jobs:
             'mipmap-xxxhdpi': 192
           };
 
-          (async () => {
+          const adaptiveSizes = {
+            'mipmap-mdpi': 108,
+            'mipmap-hdpi': 162,
+            'mipmap-xhdpi': 216,
+            'mipmap-xxhdpi': 324,
+            'mipmap-xxxhdpi': 432
+          };
+
+          async function generate() {
             for (const [folder, size] of Object.entries(sizes)) {
               const dir = path.join(base, folder);
               fs.mkdirSync(dir, { recursive: true });
@@ -77,14 +90,78 @@ jobs:
                 .png()
                 .toFile(path.join(dir, 'ic_launcher_round.png'));
             }
-          })().catch(err => {
-            console.error(err);
+
+            for (const [folder, size] of Object.entries(adaptiveSizes)) {
+              const dir = path.join(base, folder);
+              const contentSize = Math.round(size * 2 / 3);
+
+              const foreground = await sharp(source)
+                .resize(contentSize, contentSize, {
+                  fit: 'contain'
+                })
+                .png()
+                .toBuffer();
+
+              await sharp({
+                create: {
+                  width: size,
+                  height: size,
+                  channels: 4,
+                  background: { r: 0, g: 0, b: 0, alpha: 0 }
+                }
+              })
+                .composite([{
+                  input: foreground,
+                  gravity: 'centre'
+                }])
+                .png()
+                .toFile(path.join(dir, 'ic_launcher_foreground.png'));
+            }
+
+            const adaptiveDir = path.join(base, 'mipmap-anydpi-v26');
+            fs.mkdirSync(adaptiveDir, { recursive: true });
+
+            const xml = `<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/cafid_icon_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>`;
+
+            fs.writeFileSync(
+              path.join(adaptiveDir, 'ic_launcher.xml'), xml
+            );
+
+            fs.writeFileSync(
+              path.join(adaptiveDir, 'ic_launcher_round.xml'), xml
+            );
+
+            const valuesDir = path.join(base, 'values');
+            fs.mkdirSync(valuesDir, { recursive: true });
+
+            fs.writeFileSync(
+              path.join(valuesDir, 'cafid_icon_colors.xml'),
+              `<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="cafid_icon_background">#FFFFFF</color>
+          </resources>`
+            );
+
+            console.log('CAFID icons generated successfully!');
+          }
+
+          generate().catch(error => {
+            console.error(error);
             process.exit(1);
           });
-          "
+          NODE
 
       - name: Sync Android
         run: npx cap sync android
+
+      - name: Verify Gradle wrapper
+        run: |
+          test -f android/gradlew
+          echo "Gradle wrapper found!"
 
       - name: Build APK
         run: |
